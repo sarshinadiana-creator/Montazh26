@@ -526,19 +526,21 @@ class Painter:
             out = Image.alpha_composite(out, glow.filter(ImageFilter.GaussianBlur(5)))
         return Image.alpha_composite(out, img)
 
-    def render_plate(self, text, kind="plate"):
+    def render_plate(self, text, kind="plate", size=None):
         from PIL import Image, ImageDraw, ImageFilter
-        px = 66 if kind == "plate" else 60
+        px = int(size or (66 if kind == "plate" else 60))
         f = self.font(px, 800)
-        words, lines, cur = text.split(), [], ""
-        for w in words:
-            t = (cur + " " + w).strip()
-            if f.getlength(t) > 800 and cur:
-                lines.append(cur)
-                cur = w
-            else:
-                cur = t
-        lines.append(cur)
+        lines = []
+        for part in text.split("\n"):  # "\n" — жолды қолмен бөлу
+            cur = ""
+            for w in part.split():
+                t = (cur + " " + w).strip()
+                if f.getlength(t) > 800 and cur:
+                    lines.append(cur)
+                    cur = w
+                else:
+                    cur = t
+            lines.append(cur)
         tw = max(f.getlength(l) for l in lines)
         padx, pady = 38, 24
         cw, ch = int(tw + padx * 2), int(len(lines) * px * 1.25 + pady * 2)
@@ -629,7 +631,7 @@ def place_sub(geo, pt, ch):
 
 
 def place_plate(geo, pt, el):
-    img = pt.render_plate(el["text"], el.get("kind", "plate"))
+    img = pt.render_plate(el["text"], el.get("kind", "plate"), el.get("size"))
     w, h = img.size
     hd = geo.head_span(el["s"], el["e"])
     top_lim = SAFE_T + 10 - 20
@@ -765,7 +767,7 @@ class Compositor:
         for i, el in enumerate(e.get("elements", [])):
             if el["s"] <= t <= el["e"]:
                 lay = el["_lay"]
-                rgb, a = self._rgba(("el", i), lambda el=el: self.pt.render_plate(el["text"], el.get("kind", "plate")))
+                rgb, a = self._rgba(("el", i), lambda el=el: self.pt.render_plate(el["text"], el.get("kind", "plate"), el.get("size")))
                 k = ease((t - el["s"]) / 0.25) * (1 - ease((t - el["e"] + 0.2) / 0.2))
                 x = int(540 - a.shape[1] / 2)
                 self.blend(frame, rgb, a, x, int(lay["top"] + (1 - k) * 24), k)
